@@ -546,14 +546,16 @@ public:
         return ok;
     }
 
-    // Renderer command through the original, as 375650/375920 call it.
+    // Renderer command through the original, as 375650/375920 call it: a1 points at the
+    // viewport or view block. The viewport command also sets the GS scissor from it.
     void provider(R5900Context* ctx, unsigned op) {
         [[maybe_unused]] auto* rdram = ram;  // SDK context-write bank macros
         const auto saved = *ctx;
         const auto sp = GPR_U32(ctx, 29);
         if (sp < 0x100 || (sp & 15)) throw std::runtime_error("Room camera adapter: provider stack refused");
         SET_GPR_U32(ctx, 29, sp - 0x40); SET_GPR_U32(ctx, 31, camera_entry);
-        SET_GPR_U32(ctx, 4, op); ctx->pc = renderer_command; ctx->in_delay_slot = false;
+        SET_GPR_U32(ctx, 4, op); SET_GPR_U32(ctx, 5, op == op_viewport ? viewport_at : view_at);
+        ctx->pc = renderer_command; ctx->in_delay_slot = false;
         try {
             original_renderer(ram, ctx, runtime);
             if (ctx->pc != camera_entry || ctx->in_delay_slot)
